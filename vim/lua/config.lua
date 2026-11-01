@@ -1,7 +1,6 @@
 -- Require config files
 require("vimrc")
 require("config.options")
-require("config.options")
 require("config.filetypes")
 require("config.keymaps")
 require("rex.navigation")
@@ -36,26 +35,7 @@ require("lualine").setup {
   }
 }
 
-require("trouble").setup({
-  position = "bottom",            -- bottom/top/left/right
-  height = 12,                    -- panel height
-  width = 50,                     -- if using side positions
-  icons = true,
-  mode = "workspace_diagnostics", -- default mode
-  fold_open = "▾",
-  fold_closed = "▸",
-  group = true,
-  padding = true,
-  action_keys = {
-    close = "q",
-    cancel = "<esc>",
-    refresh = "r",
-    jump = { "<cr>", "<tab>" },
-  },
-  auto_open = false,          -- auto-open when diagnostics appear
-  auto_close = false,         -- auto-close when clean
-  use_diagnostic_signs = true -- use signs from LSP
-})
+require("trouble").setup({})
 
 
 local ts = require('nvim-treesitter')
@@ -66,21 +46,16 @@ ts.install({
 
 require('nvim-treesitter').setup()
 
+-- Treesitter highlighting and indent for these filetypes
 vim.api.nvim_create_autocmd('FileType', {
   pattern = {
     "css", "htmldjango", "javascript", "typescript", "query", "toml", "fish",
     "csv", "c", "lua", "rust", "ruby", "python", "json", "vim", "yaml", "html"
   },
   callback = function()
-    pcall(vim.treesitter.start)
-  end,
-})
-
-
-vim.api.nvim_create_autocmd('FileType', {
-  pattern = { "*" },
-  callback = function()
-    vim.bo.indentexpr = "v:lua.require'nvim-treesitter'.indentexpr()"
+    if pcall(vim.treesitter.start) then
+      vim.bo.indentexpr = "v:lua.require'nvim-treesitter'.indentexpr()"
+    end
   end,
 })
 
@@ -136,7 +111,6 @@ vim.lsp.config("biome", {
 -- Enable toml lsp
 --vim.lsp.enable('taplo')
 
-vim.lsp.enable('luau_lsp')
 vim.lsp.enable('lua_ls')
 
 vim.lsp.enable('tailwindcss')
@@ -247,7 +221,6 @@ lint.linters.erb_lint = require("lint.util").wrap(lint.linters.erb_lint, functio
   return diagnostic
 end)
 
---vim.lsp.enable('djls')
 vim.lsp.config('djls', {
   cmd = { 'djls', 'serve' },
   filetypes = { 'htmldjango', 'python' },
@@ -269,7 +242,7 @@ blink.setup({
   signature = { enabled = true },
   fuzzy = { implementation = "prefer_rust_with_warning" },
   sources = {
-    default = { "lsp", "path", "snippets", "buffer" },
+    default = { "lsp", "path", "snippets", "buffer", "ripgrep" },
     providers = {
       ripgrep = {
         module = "blink-ripgrep",
@@ -287,8 +260,6 @@ blink.setup({
 
 -- Diagnostics & LSP keymaps
 vim.keymap.set("n", "<space>e", vim.diagnostic.open_float)
-vim.keymap.set("n", "[d", vim.diagnostic.goto_prev)
-vim.keymap.set("n", "]d", vim.diagnostic.goto_next)
 vim.keymap.set("n", "<space>q", vim.diagnostic.setloclist)
 
 -- Show warning and errors on the current line
@@ -296,8 +267,6 @@ vim.diagnostic.config({
   --virtual_text = { source = "if_many", prefix = "" },
   virtual_text = { current_line = true },
   float = { source = "if_many" },
-  --virtual_lines = true,
-  { virtual_lines = { current_line = true }, virtual_text = true }
 })
 
 require('hlchunk').setup({
