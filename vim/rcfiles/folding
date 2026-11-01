@@ -6,7 +6,8 @@
 set nofoldenable    " disable folding
 set foldmethod=expr
 "Requires nvim-treesitter
-set foldexpr=nvim_treesitter#foldexpr()
+"set foldexpr=nvim_treesitter#foldexpr()
+set foldexpr=v:lua.vim.treesitter.foldexpr()
 
 nnoremap <leader>ff za
 nnoremap <leader>FF zA

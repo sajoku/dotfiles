@@ -256,13 +256,6 @@ vim.lsp.config('djls', {
 
 vim.lsp.enable('djls')
 
---run conform on save
-vim.api.nvim_create_autocmd("BufWritePre", {
-  pattern = "*",
-  callback = function(args)
-    require("conform").format({ bufnr = args.buf })
-  end,
-})
 
 local blink = require("blink.cmp")
 blink.setup({
@@ -342,21 +335,34 @@ vim.api.nvim_create_autocmd("LspAttach", {
   end,
 })
 
--- Auto format on save via the LSP
--- This runs format for all file types and any lsp supporting formatting
+-- Format on save with the attached LSP servers (toggle with :FormatToggle)
+vim.g.format_on_save = true
+
 vim.api.nvim_create_autocmd("LspAttach", {
   callback = function(ev)
     local client = vim.lsp.get_client_by_id(ev.data.client_id)
-    if client:supports_method("textDocument/formatting") then
-      vim.api.nvim_create_autocmd("BufWritePre", {
-        buffer = ev.buf,
-        callback = function()
+    if not client:supports_method("textDocument/formatting") then return end
+
+    vim.api.nvim_create_autocmd("BufWritePre", {
+      group = vim.api.nvim_create_augroup("lsp_format_" .. ev.buf, { clear = true }),
+      buffer = ev.buf,
+      callback = function()
+        if vim.g.format_on_save then
           vim.lsp.buf.format({ bufnr = ev.buf, async = false })
-        end,
-      })
-    end
+        end
+      end,
+    })
   end,
 })
+
+vim.api.nvim_create_user_command("Format", function()
+  vim.lsp.buf.format({ async = false })
+end, { desc = "Format buffer with LSP" })
+
+vim.api.nvim_create_user_command("FormatToggle", function()
+  vim.g.format_on_save = not vim.g.format_on_save
+  vim.notify("Format on save: " .. (vim.g.format_on_save and "on" or "off"))
+end, { desc = "Toggle format on save" })
 
 
 vim.keymap.set('n', 'g/', function() require('fff').live_grep() end, { desc = 'LiFFFe grep' })
