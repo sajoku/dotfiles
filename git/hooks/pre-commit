@@ -1,43 +1,65 @@
 #!/usr/bin/env ruby
-spec_hits = []
-checks = {
-  '_spec\.rb$' => ['focus:\s*true'],
-  '\.rb$' => ['binding\.pry', "debugger"],
-  '\.py$' => ["code.interact", "breakpoint()"],
-  '\.ts$' => ["console.debug"],
-  '\.js$' => ["console.debug"]
-}
-# Find the names of all the filenames that have been (A)dded (C)opied or (M)odified
-filenames = `git diff --cached --name-only --diff-filter=ACM`.split("\n")
+# frozen_string_literal: true
+
+# Global pre-commit hook (core.hooksPath). Blocks leftover debug statements,
+# keeps requirements.txt in sync with Pipfile.lock, then hands over to the
+# repository's own .git/hooks/pre-commit if there is one.
+#
+# Every git call passes its arguments as an array, so no file name or diff
+# content ever reaches a shell.
+
+require "open3"
+
+def git(*args)
+  out, status = Open3.capture2("git", *args)
+  abort "pre-commit: git #{args.first} failed" unless status.success?
+  out
+end
+
+CHECKS = {
+  /_spec\.rb\z/ => ["focus: true", "focus:true"],
+  /\.rb\z/ => ["binding.pry", "debugger"],
+  /\.py\z/ => ["code.interact", "breakpoint()"],
+  /\.[jt]s\z/ => ["console.debug"]
+}.freeze
+
+filenames = git("diff", "--cached", "--name-only", "--diff-filter=ACM", "-z").split("\0")
+
+hits = []
 filenames.each do |filename|
-  # Perform special checks for _spec filenames (rspec tests)
-  checks.each do |filename_pattern, patterns|
-    next unless filename.match filename_pattern
-    patterns.each do |contents_pattern|
-      results = `git diff --cached  #{filename} | grep "^\+[^+]" | grep -F "#{contents_pattern}"`.split("\n").map do |r|
-        r.sub(/^\+[\s\t]*/, "")
-      end
-      next unless $? == 0
-      # Add the relevant change with line number to the spec_hits array
-      results.each do |r|
-        spec_hits.push "#{filename}:" + `grep -nF '#{r}' #{filename}`.sub(/:\s+/,
-                                                                         " ").chomp
-      end
+  patterns = CHECKS.select { |regex, _| filename.match?(regex) }.values.flatten
+  next if patterns.empty?
+
+  # -U0 gives hunk headers with the new line numbers, so no second grep is needed
+  line_no = nil
+  git("diff", "--cached", "-U0", "--", filename).each_line do |line|
+    if (m = line.match(/\A@@ -\S+ \+(\d+)/))
+      line_no = m[1].to_i
+    elsif line.start_with?("+") && !line.start_with?("+++")
+      added = line[1..].strip
+      hits << "#{filename}:#{line_no} #{added}" if patterns.any? { |p| added.include?(p) }
+      line_no += 1
     end
   end
 end
-if spec_hits.any?
-  puts "Remove the following problems from these files: \n"
-  puts spec_hits.join("\n")
+
+if hits.any?
+  puts "Remove the following problems from these files:"
+  puts hits
+  exit 1
 end
-exit 1 if spec_hits.any?
 
 if filenames.include?("Pipfile.lock")
   puts "Pipfile.lock changed, regenerating requirements.txt..."
-  system("pipenv requirements > requirements.txt")
-  lines = File.readlines("requirements.txt")
-  File.write("requirements.txt", lines.drop(1).join)
-  system("git add requirements.txt")
+  out, status = Open3.capture2("pipenv", "requirements")
+  abort "pre-commit: pipenv requirements failed" unless status.success?
+  File.write("requirements.txt", out.lines.drop(1).join)
+  git("add", "requirements.txt")
   puts "requirements.txt updated and staged."
 end
 
+# core.hooksPath disables the repository's own hooks; run them anyway
+local_hook = File.join(git("rev-parse", "--git-common-dir").chomp, "hooks", "pre-commit")
+if File.executable?(local_hook) && File.realpath(local_hook) != File.realpath(__FILE__)
+  exec(local_hook, *ARGV)
+end
