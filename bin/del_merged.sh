@@ -1,19 +1,15 @@
 #!/bin/bash
+# Offer to delete local branches that are already merged into HEAD.
 
-# Iterate over all branches excluding the currently checked out branch
-for k in $(git branch --merged | sed /\*/d); do 
-  # Get the last commit date of the branch
-  last_commit_date=$(git log -1 --format=%ci $k)
+git for-each-ref --merged=HEAD --format='%(refname:short)' refs/heads/ | while read -r k; do
+  [ "$k" = "$(git branch --show-current)" ] && continue
 
-  # Check if the branch has no commits in the last 2 months
-  # Display the last commit date and prompt for confirmation before deleting the branch
-  read -p "The last commit on branch '$k' was on $last_commit_date. Are you sure you want to delete this branch? (y/n): " confirm
+  last_commit_date=$(git log -1 --format=%ci "$k")
+  read -r -p "The last commit on branch '$k' was on $last_commit_date. Delete it? (y/n): " confirm </dev/tty
   if [[ "$confirm" =~ ^[Yy]$ ]]; then
-    # Force delete the branch if the user confirms
-    git branch -D $k
-    echo "Branch '$k' deleted."
+    # -d, not -D: git refuses if the branch turns out not to be merged
+    git branch -d "$k"
   else
     echo "Branch '$k' not deleted."
-    fi
-  done
-
+  fi
+done
