@@ -22,3 +22,4 @@ bin/superhtml
 vim/pack
 config/kitty/themes/*.*
 node_modules/
+config/fish/fish_variables

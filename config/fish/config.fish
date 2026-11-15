@@ -1,6 +1,40 @@
 # Silence the welcome message
 set -g fish_greeting
 
+# PATH for every shell. Homebrew first so it takes priority.
+# --global keeps this file the single source of truth instead of the
+# machine-local universal fish_user_paths; fish_add_path skips duplicates.
+fish_add_path --global \
+    /opt/homebrew/bin \
+    /opt/homebrew/sbin \
+    /opt/homebrew/opt/openssl@3/bin \
+    /opt/homebrew/opt/libpq/bin \
+    $HOME/dotfiles/bin \
+    $HOME/.bin \
+    $HOME/.local/bin \
+    $HOME/.cargo/bin \
+    $HOME/go/bin \
+    $HOME/.bun/bin \
+    $HOME/.config/yarn/global/node_modules/.bin \
+    /Applications/Ghostty.app/Contents/MacOS
+
+# mise: full hook for interactive shells, shims for scripts and editors
+if command -q mise
+    if status is-interactive
+        mise activate fish | source
+    else
+        mise activate fish --shims | source
+    end
+
+    if command -q aube
+        aube activate fish | source
+        set -gx PATH $AUBE_SHIM_DIR (string match -v -- $AUBE_SHIM_DIR $PATH)
+    end
+
+    # Keep rustup's cargo ahead of anything mise puts on PATH
+    set -gx PATH $HOME/.cargo/bin (string match -v -- $HOME/.cargo/bin $PATH)
+end
+
 if status is-interactive
     set -gx DEFAULT_USER "sajoku"
     set -gx LC_ALL "en_US.UTF-8"
@@ -16,20 +50,17 @@ if status is-interactive
         source $HOME/.config/fish/aliases.fish
     end
 
-    pyenv init - | source
+    command -q pyenv; and pyenv init - | source
 
-    ##starship init fish | source
-    #function starship_transient_prompt_func
-    #  starship module character
-    #end
-    #starship init fish | source
-    #enable_transience
-    if status is-interactive
-        set -g pierre_gamut p3
-        set -g pierre_dark dark
-        set -g pierre_light light
+    set -g pierre_gamut p3
+    set -g pierre_dark dark
+    set -g pierre_light light
+    # Not part of this repo; skip quietly on machines without it
+    if test -f ~/dotfiles/pierre/starship/pierre.fish
         source ~/dotfiles/pierre/starship/pierre.fish
-    
+    end
+
+    if command -q starship
         function starship_transient_prompt_func
             starship module character
         end
@@ -37,38 +68,9 @@ if status is-interactive
         enable_transience
     end
 
-    mise activate fish | source
+    command -q zoxide; and zoxide init fish | source
+
+    if status is-login
+        tmux_chooser
+    end
 end
-
-if status is-login
-  # Homebrew first so it takes priority
-  fish_add_path /opt/homebrew/bin
-  fish_add_path /opt/homebrew/opt/openssl@3/bin
-  fish_add_path $HOME/dotfiles/bin
-  fish_add_path $HOME/.bin
-  fish_add_path $HOME/.local/bin
-  fish_add_path $HOME/.cargo/bin
-  fish_add_path $HOME/go/bin
-  fish_add_path $HOME/.config/yarn/global/node_modules/.bin
-
-  tmux_chooser
-end
-
-# Activate mise early so cargo/gem/npm tools are available
-if command -v mise >/dev/null 2>&1
-  mise activate fish --no-hook-env | source
-  mise hook-env -s fish | source
-  if command -q aube
-    aube activate fish | source
-    set -gx PATH $AUBE_SHIM_DIR (string match -v -- $AUBE_SHIM_DIR $PATH)
-  end
-
-  function __mise_refresh_on_cd --on-variable PWD
-    mise hook-env -s fish | source
-  end
-
- set -gx PATH ~/.cargo/bin $PATH
-end
-
-~/.local/bin/mise activate fish | source
-zoxide init fish | source
