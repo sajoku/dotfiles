@@ -6,7 +6,6 @@ alias l="ls -lAh"
 alias la='ls -A'
 alias lh="ls -lh"
 alias ls='ls -G'
-alias ll='ls -lG'
 
 # git
 alias gb='git branch'
@@ -20,7 +19,7 @@ alias gp='git push'
 alias gwc='git whatchanged -p --abbrev-commit --pretty=medium'
 alias grc='git rebase --continue'
 alias grs='git rebase --skip'
-alias fb='gb -a | grep -i $1'
+alias fb='git branch -a | grep -i'
 alias gst='git status'
 
 alias gco-fzf='gco $(git tag | fzf)'
@@ -49,8 +48,6 @@ alias wioff='networksetup -setairportpower en0 off'
 alias locate_rb="find . -name '*.rb' | xargs wc -l"
 alias locate_py="find . -name '*.py' | xargs wc -l"
 
-#move to django builtin templates
-alias djdocs="cd ~/.pyenv/versions/3.6.1/lib/python3.6/site-packages/django/contrib/admin/templates/registration"
 alias minpacp="cd ~/.vim/pack/minpac/start"
 
 
@@ -58,5 +55,5 @@ alias minpacp="cd ~/.vim/pack/minpac/start"
 alias am="cd ~/Library/Mobile\ Documents/com~apple~CloudDocs/Muliphen/"
 
 alias cat="bat"
-alias ll "eza -la"
-alias tree "eza --tree"
+alias ll='eza -la'
+alias tree='eza --tree'
