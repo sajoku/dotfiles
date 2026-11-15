@@ -1,6 +1,7 @@
 [push]
   default = current
   followTags = true
+  autoSetupRemote = true
 [color]
   branch = auto
   diff = auto
@@ -16,7 +17,7 @@
   changed = green # deleted items NOT done with "git rm" are this color too
   untracked = cyan
 [alias]
-  cleanup = !git remote prune origin && git gc && git clean -df && git stash clear
+  cleanup = !git remote prune origin && git gc && git clean -di
   st = status
   ci = commit
   co = checkout
@@ -39,14 +40,9 @@
   date = human
   editor = nvim
   hooksPath = ~/dotfiles/git/hooks/
-[filter "media"]
-  required = true
-  clean = git media clean %f
-  smudge = git media smudge %f
 [status]
   short = 1
 [init]
-  templatedir = ~/dotfiles/git/hooks/
   defaultBranch = main
 [filter "lfs"]
   clean = git-lfs clean -- %f
@@ -55,8 +51,6 @@
   required = true
 [blame]
   ignoreRevsFile = .git-blame-ignore-revs
-[push]
-  autoSetupRemote = true
 [commit]
   gpgsign = true
 [pull]
@@ -74,7 +68,3 @@
 [diff "lockb"]
   textconv = bun
   binary = true
-[commit]
-  gpgsign = true
-[gpg]
-  format = ssh
