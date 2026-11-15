@@ -15,6 +15,10 @@ vim/plugged
 base16.rb
 vimrc.test_runners
 bin/op
+# third-party binaries come from Homebrew, aicommit is built by setup.sh
+bin/aicommit
+bin/mergiraf
+bin/superhtml
 vim/pack
 config/kitty/themes/*.*
 node_modules/

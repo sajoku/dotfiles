@@ -215,6 +215,8 @@ brew "marksman"
 brew "memcached"
 # Scalable distributed version control system
 brew "mercurial"
+# Syntax-aware git merge driver
+brew "mergiraf"
 # Simple tool to make locally trusted development certificates
 brew "mkcert"
 # Manage and monitor processes, files, directories, and devices
@@ -273,6 +275,8 @@ brew "sonar-scanner"
 brew "sops"
 # Cross-shell prompt for astronauts
 brew "starship"
+# HTML Language Server & Templating Language Library
+brew "superhtml"
 # Easiest, most secure way to use WireGuard and 2FA
 brew "tailscale"
 # TOML toolkit written in Rust
