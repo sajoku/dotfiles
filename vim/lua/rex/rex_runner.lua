@@ -4,7 +4,8 @@
 if not vim.env.REX_SESSION then return end
 
 local M = {
-  runner = nil,    -- block id of the runner pane
+  runner = nil,    -- block id set by :RexAttach (otherwise found by label)
+  block_id = nil,  -- id of the current runner, needed for focus/zoom
   last_cmd = nil,  -- last command sent with :RexRun
   split = "right", -- right | left | above | below
   ratio = 40,      -- runner size in percent
@@ -22,14 +23,33 @@ local function api(method, params)
   return rex({ "api", "call", "-s", vim.env.REX_SESSION, method, vim.json.encode(params) })
 end
 
+local function label()
+  return "runner-" .. vim.env.REX_BLOCK
+end
+
+local function target()
+  return M.runner or label() -- M.runner is only set by :RexAttach
+end
+
 local function runner_alive()
-  return M.runner ~= nil and (rex({ "block", "inspect", "-b", M.runner }))
+  local ok, out = rex({ "block", "inspect", "--json", "-b", target() })
+  if ok and not M.block_id then
+    -- after an nvim restart: recover the id from the labelled runner
+    local decoded_ok, info = pcall(vim.json.decode, out)
+    if decoded_ok and type(info) == "table" then
+      M.block_id = info.block_id or info.id
+    end
+  end
+  return ok
 end
 
 local function open()
   if runner_alive() then return true end
+  M.runner = nil
+  M.block_id = nil
   local ok, out, err = rex({
     "split", "--json",
+    "--label", label(),
     "--split=" .. M.split, "--ratio", tostring(M.ratio),
     "--cwd", vim.fn.getcwd(),
     "--focus=false",
@@ -38,18 +58,18 @@ local function open()
     vim.notify("rex split failed: " .. err, vim.log.levels.ERROR)
     return false
   end
-  M.runner = vim.json.decode(out).block_ids[1]
+  M.block_id = vim.json.decode(out).block_ids[1]
   return true
 end
 
 local function send_text(text)
   if not open() then return end
-  rex({ "send", "-b", M.runner, text })
-  rex({ "send-key", "-b", M.runner, "enter" })
+  rex({ "send", "-b", target(), text })
+  rex({ "send-key", "-b", target(), "enter" })
 end
 
 local function key(k)
-  if runner_alive() then rex({ "send-key", "-b", M.runner, k }) end
+  if runner_alive() then rex({ "send-key", "-b", target(), k }) end
 end
 
 -- ------------------------------------------------------------
@@ -82,16 +102,22 @@ function M.close()
   key("ctrl+c")
   send_text("exit")
   M.runner = nil
+  M.block_id = nil
 end
 
 -- Jump into the runner (like VimuxInspectRunner / VtrFocusRunner)
-function M.focus()
-  if runner_alive() then api("session.focus_block", { block_id = M.runner }) end
+local function block_call(method)
+  if not runner_alive() then return end
+  if not M.block_id then
+    vim.notify("Runner id unknown, run a command first", vim.log.levels.WARN)
+    return
+  end
+  api(method, { block_id = M.block_id })
 end
 
-function M.zoom()
-  if runner_alive() then api("session.zoom_block", { block_id = M.runner }) end
-end
+function M.focus() block_call("session.focus_block") end
+
+function M.zoom() block_call("session.zoom_block") end
 
 -- ------------------------------------------------------------
 -- vim-tmux-runner-style
@@ -125,9 +151,11 @@ end
 -- Use an existing pane as the runner. In that pane: echo $REX_BLOCK
 function M.attach(block_id)
   M.runner = block_id
+  M.block_id = block_id
   if not runner_alive() then
     vim.notify("No Rex block " .. block_id, vim.log.levels.ERROR)
     M.runner = nil
+    M.block_id = nil
   end
 end
 
