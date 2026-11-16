@@ -1,3 +1,6 @@
+-- mise shims first, so every LSP/tool binary below is found
+vim.env.PATH = vim.env.HOME .. "/.local/share/mise/shims:" .. vim.env.PATH
+
 -- Require config files
 require("vimrc")
 require("config.options")
@@ -25,6 +28,8 @@ require("pierre").setup({
 })
 vim.cmd.colorscheme("pierre")
 
+-- Experimental (private vim._core namespace). If redraw/highlight glitches
+-- persist, comment this out first to rule it out.
 require('vim._core.ui2').enable()
 
 require("lualine").setup {
@@ -38,23 +43,34 @@ require("lualine").setup {
 require("trouble").setup({})
 
 
-local ts = require('nvim-treesitter')
-ts.install({
-  "c", "lua", "rust", "ruby", "python", "json", "vim", "yaml", "html",
-  "css", "htmldjango", "javascript", "typescript", "query", "toml"
+-- Django templates: Vim only detects htmldjango if a `{% extends/block/load %}`
+-- shows up in the first lines, so partials/includes become plain `html` and get
+-- the wrong parser + LSPs. Force anything under templates/ to htmldjango.
+-- (Drop this if config.filetypes already handles it.)
+vim.filetype.add({
+  pattern = {
+    [".*/templates/.*%.html"] = "htmldjango",
+  },
 })
 
-require('nvim-treesitter').setup()
 
--- Treesitter highlighting and indent for these filetypes
+-- Treesitter --------------------------------------------------------------
+require('nvim-treesitter').setup() -- setup before install (sets install dir)
+
+require('nvim-treesitter').install({
+  "c", "lua", "rust", "ruby", "python", "json", "vim", "vimdoc", "yaml", "toml",
+  "html", "htmldjango", "css", "javascript", "typescript", "tsx", "query",
+  "markdown", "markdown_inline", "embedded_template", -- embedded_template = eruby
+})
+
+-- Start treesitter for ANY filetype that has a parser installed, instead of a
+-- hand-maintained list that drifts from the install list (that drift is why
+-- tsx/jsx/markdown/eruby buffers ended up with no highlighting).
 vim.api.nvim_create_autocmd('FileType', {
-  pattern = {
-    "css", "htmldjango", "javascript", "typescript", "query", "toml", "fish",
-    "csv", "c", "lua", "rust", "ruby", "python", "json", "vim", "yaml", "html"
-  },
-  callback = function()
-    if pcall(vim.treesitter.start) then
-      vim.bo.indentexpr = "v:lua.require'nvim-treesitter'.indentexpr()"
+  group = vim.api.nvim_create_augroup('UserTreesitter', { clear = true }),
+  callback = function(ev)
+    if pcall(vim.treesitter.start, ev.buf) then
+      vim.bo[ev.buf].indentexpr = "v:lua.require'nvim-treesitter'.indentexpr()"
     end
   end,
 })
@@ -70,7 +86,7 @@ require("nvim-ts-autotag").setup({
       "javascript", "typescript", "javascriptreact", "typescriptreact",
       "svelte", "vue", "tsx", "jsx", "rescript", "ts",
       "rb", "ruby", "xml", "php", "markdown", "astro",
-      "glimmer", "handlebars", "hbs",
+      "glimmer", "handlebars", "hbs", "eruby",
     }
   }
 })
@@ -97,24 +113,34 @@ require("treesitter-context").setup({
   separator = nil,
 })
 
---linter and formatter
-vim.lsp.enable('biome')
-vim.lsp.config("biome", {
-  filetypes = {
 
-    --"htmldjango", "astro", "css", "graphql", "html", "javascript", "javascriptreact", "json", "jsonc", "svelte", "typescript", "typescriptreact", "vue"
-    "htmldjango", "javascript", "css", "html", "json", "jsonc"
-  }
+-- LSP ---------------------------------------------------------------------
+-- Rule of thumb: configure first, then enable. Each filetype should have ONE
+-- formatter (see `formatter_for` below).
 
+-- All servers on one position encoding. Some (ruff) prefer UTF-8, others
+-- UTF-16; UTF-16 is the one every server must support. Merges with blink's
+-- capabilities rather than replacing them.
+vim.lsp.config("*", {
+  capabilities = {
+    general = { positionEncodings = { "utf-16" } },
+  },
 })
 
--- Enable toml lsp
---vim.lsp.enable('taplo')
+-- Biome: JS/CSS/JSON. Not htmldjango (it doesn't understand {% %} / {{ }}),
+-- not html (superhtml owns html).
+vim.lsp.config("biome", {
+  filetypes = { "javascript", "css", "json", "jsonc" },
+})
 
-vim.lsp.enable('lua_ls')
-
-vim.lsp.enable('tailwindcss')
+-- Default list has ~50 entries, many of them VS Code language ids that aren't
+-- Neovim filetypes (django-html, erb, postcss...) -> checkhealth warnings.
 vim.lsp.config("tailwindcss", {
+  filetypes = {
+    "html", "htmldjango", "eruby", "markdown",
+    "css", "scss",
+    "javascript", "javascriptreact", "typescript", "typescriptreact",
+  },
   settings = {
     tailwindCSS = {
       includeLanguages = {
@@ -143,34 +169,9 @@ vim.lsp.config("tailwindcss", {
   },
 })
 
---vim.lsp.enable("csskit")
+-- superhtml ships in nvim-lspconfig (html + superhtml filetypes, root .git),
+-- so no manual vim.lsp.start() needed.
 
-vim.lsp.enable("marksman")
---vim.lsp.enable("html")
---vim.lsp.config("html", { filetypes = { "html", "templ" } })
-
-vim.api.nvim_create_autocmd("Filetype", {
-  pattern = { "html", "shtml", "htm" },
-  callback = function()
-    vim.lsp.start({
-      name = "superhtml",
-      cmd = { "superhtml", "lsp" },
-      root_dir = vim.fs.dirname(vim.fs.find({ ".git" }, { upward = true })[1])
-    })
-  end
-})
-
--- local cssls_capabilities = vim.lsp.protocol.make_client_capabilities()
--- cssls_capabilities.textDocument.completion.completionItem.snippetSupport = true
--- vim.lsp.enable("cssls")
--- vim.lsp.config("cssls", {
---   capabilities = cssls_capabilities,
---   settings = {
---     css = { lint = { unknownAtRules = "ignore" } }
---   }
--- })
-
---vim.lsp.enable('pyrefly')
 vim.lsp.config("ty", {
   settings = {
     ty = {
@@ -181,35 +182,54 @@ vim.lsp.config("ty", {
     },
   },
 })
-vim.lsp.enable('ty')
 
-vim.lsp.enable("ruff")
 vim.lsp.config("ruff", {
   init_options = {
     settings = { format = { preview = true } }
   }
 })
 
-vim.lsp.enable("tsc")
 vim.lsp.config("tsc", {
   settings = {
     completions = { completeFunctionCalls = true }
   }
 })
 
-vim.lsp.enable("jsonls")
-vim.lsp.enable("ruby_lsp")
+-- ruby_lsp already defaults to { "ruby", "eruby" }; `filetypes` inside
+-- init_options was ignored anyway, so it's removed.
 vim.lsp.config("ruby_lsp", {
   init_options = {
     formatter = "auto",
     linters = { "rubocop_internal", "erb_lint" },
-    filetypes = { "ruby", "eruby" },
   }
 })
 
-vim.lsp.enable('herb_ls')
+-- Herb is an HTML+ERB tool: keep it on eruby only. On html/htmldjango it was
+-- a third/fourth server parsing (and formatting) templates it doesn't understand.
 vim.lsp.config("herb_ls", {
-  filetypes = { 'html', 'eruby', 'htmldjango' }
+  filetypes = { "eruby" },
+})
+
+vim.lsp.config('djls', {
+  cmd = { 'djls', 'serve' },
+  filetypes = { 'htmldjango', 'python' },
+  root_markers = { 'manage.py', 'pyproject.toml', '.git' },
+})
+
+vim.lsp.enable({
+  "biome",
+  "tailwindcss",
+  "superhtml",
+  "lua_ls",
+  "marksman",
+  "ty",
+  "ruff",
+  "tsc",
+  "jsonls",
+  "ruby_lsp",
+  "herb_ls",
+  "djls",
+  -- "taplo", "csskit", "html", "cssls", "pyrefly",
 })
 
 local lint = require("lint")
@@ -220,14 +240,6 @@ lint.linters.erb_lint = require("lint.util").wrap(lint.linters.erb_lint, functio
   diagnostic.severity = vim.diagnostic.severity.ERROR
   return diagnostic
 end)
-
-vim.lsp.config('djls', {
-  cmd = { 'djls', 'serve' },
-  filetypes = { 'htmldjango', 'python' },
-  root_markers = { 'manage.py', 'pyproject.toml', '.git' },
-})
-
-vim.lsp.enable('djls')
 
 
 local blink = require("blink.cmp")
@@ -264,7 +276,7 @@ vim.keymap.set("n", "<space>q", vim.diagnostic.setloclist)
 
 -- Show warning and errors on the current line
 vim.diagnostic.config({
-  --virtual_text = { source = "if_many", prefix = "" },
+  --virtual_text = { source = "if_many", prefix = "" },
   virtual_text = { current_line = true },
   float = { source = "if_many" },
 })
@@ -279,11 +291,51 @@ require('hlchunk').setup({
 })
 
 
+-- Formatting --------------------------------------------------------------
+-- One formatter per filetype. Without this, vim.lsp.buf.format() runs EVERY
+-- attached server that can format, one after another (e.g. html got
+-- superhtml + biome + herb_ls). `false` = don't format on save.
+-- Filetypes not listed use whatever attached server can format.
+local formatter_for = {
+  html = "superhtml",
+  htmldjango = false,
+  css = "biome",
+  javascript = "biome",
+  json = "biome",
+  jsonc = "biome",
+  python = "ruff",
+  ruby = "ruby_lsp",
+  eruby = "herb_ls",
+}
+
+local function format(bufnr, async)
+  local name = formatter_for[vim.bo[bufnr].filetype]
+  if name == false then return end
+  vim.lsp.buf.format({ bufnr = bufnr, name = name, async = async })
+end
+
+-- Format on save (toggle with :FormatToggle)
+vim.g.format_on_save = true
+
+vim.api.nvim_create_autocmd("BufWritePre", {
+  group = vim.api.nvim_create_augroup("UserFormatOnSave", { clear = true }),
+  callback = function(ev)
+    if vim.g.format_on_save then format(ev.buf, false) end
+  end,
+})
+
+vim.api.nvim_create_user_command("Format", function()
+  format(0, false)
+end, { desc = "Format buffer with LSP" })
+
+vim.api.nvim_create_user_command("FormatToggle", function()
+  vim.g.format_on_save = not vim.g.format_on_save
+  vim.notify("Format on save: " .. (vim.g.format_on_save and "on" or "off"))
+end, { desc = "Toggle format on save" })
 
 vim.api.nvim_create_autocmd("LspAttach", {
-  group = vim.api.nvim_create_augroup("UserLspConfig", {}),
+  group = vim.api.nvim_create_augroup("UserLspConfig", { clear = true }),
   callback = function(ev)
-    vim.bo[ev.buf].omnifunc = "v:lua.vim.lsp.omnifunc"
     local opts = { buffer = ev.buf }
     vim.keymap.set("n", "gD", vim.lsp.buf.declaration, opts)
     vim.keymap.set("n", "gd", vim.lsp.buf.definition, opts)
@@ -298,45 +350,13 @@ vim.api.nvim_create_autocmd("LspAttach", {
     vim.keymap.set("n", "<space>rn", vim.lsp.buf.rename, opts)
     vim.keymap.set({ "n", "v" }, "<space>ca", vim.lsp.buf.code_action, opts)
     vim.keymap.set("n", "gr", vim.lsp.buf.references, opts)
-    vim.keymap.set("n", "<space>f", function()
-      vim.lsp.buf.format({ async = true })
-    end, opts)
+    vim.keymap.set("n", "<space>f", function() format(ev.buf, true) end, opts)
   end,
 })
-
--- Format on save with the attached LSP servers (toggle with :FormatToggle)
-vim.g.format_on_save = true
-
-vim.api.nvim_create_autocmd("LspAttach", {
-  callback = function(ev)
-    local client = vim.lsp.get_client_by_id(ev.data.client_id)
-    if not client:supports_method("textDocument/formatting") then return end
-
-    vim.api.nvim_create_autocmd("BufWritePre", {
-      group = vim.api.nvim_create_augroup("lsp_format_" .. ev.buf, { clear = true }),
-      buffer = ev.buf,
-      callback = function()
-        if vim.g.format_on_save then
-          vim.lsp.buf.format({ bufnr = ev.buf, async = false })
-        end
-      end,
-    })
-  end,
-})
-
-vim.api.nvim_create_user_command("Format", function()
-  vim.lsp.buf.format({ async = false })
-end, { desc = "Format buffer with LSP" })
-
-vim.api.nvim_create_user_command("FormatToggle", function()
-  vim.g.format_on_save = not vim.g.format_on_save
-  vim.notify("Format on save: " .. (vim.g.format_on_save and "on" or "off"))
-end, { desc = "Toggle format on save" })
 
 
 vim.keymap.set('n', 'g/', function() require('fff').live_grep() end, { desc = 'LiFFFe grep' })
 vim.keymap.set('n', '<C-p>', function() require('fff').find_files() end, { desc = 'FFFind files' })
 
-vim.env.PATH = vim.env.HOME .. "/.local/share/mise/shims:" .. vim.env.PATH
 
 require("todo-comments").setup()
