@@ -50,7 +50,7 @@ if status is-interactive
         source $HOME/.config/fish/aliases.fish
     end
 
-    command -q pyenv; and pyenv init - | source
+    # command -q pyenv; and pyenv init - | source
 
     set -g pierre_gamut p3
     set -g pierre_dark dark

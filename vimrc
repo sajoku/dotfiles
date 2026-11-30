@@ -246,7 +246,7 @@ let g:go_fmt_command = "goimports"
 autocmd BufNewFile readme.md 0r ~/dotfiles/skeletons/readme.md
 autocmd BufNewFile *.rb 0r ~/dotfiles/skeletons/ruby.rb
 
-let g:python3_host_prog = '~/.pyenv/shims/python'
+"let g:python3_host_prog = '~/.pyenv/shims/python'
 
 set secure
 if filereadable(expand(printf('%s/%s', getcwd(), '.vimrc')))
