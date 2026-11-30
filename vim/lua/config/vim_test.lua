@@ -3,7 +3,7 @@
 -- Load AFTER the vimrc (needs mapleader = ",").
 
 -- Where tests run
-if vim.env.REX_SESSION then
+if vim.env.REX_BLOCK then
   local runner = require("rex/rex_runner")
   vim.g["test#custom_strategies"] = { rex = function(cmd) runner.run(cmd) end }
   vim.g["test#strategy"] = "rex"

@@ -1,7 +1,7 @@
 -- Vimux / vim-tmux-runner replacement for Rex.
 -- Talks to Rex through the `rex` CLI (rex split / send / send-key / api call).
 --
-if not vim.env.REX_SESSION then return end
+if not vim.env.REX_BLOCK then return end
 
 local M = {
   runner = nil,    -- block id set by :RexAttach (otherwise found by label)
@@ -20,7 +20,7 @@ local function rex(args)
 end
 
 local function api(method, params)
-  return rex({ "api", "call", "-s", vim.env.REX_SESSION, method, vim.json.encode(params) })
+  return rex({ "api", "call", "-s", vim.env.REX_BLOCK, method, vim.json.encode(params) })
 end
 
 local function label()

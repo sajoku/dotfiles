@@ -106,39 +106,36 @@ rex.bind(P .. "g", "lazygit")
 rex.bind(P .. "ctrl+t", "scratch_fish")
 rex.bind(P .. "h", "btop")
 
--- ============================================================
--- CTRL+H/J/K/L: move between Rex panes and Neovim windows
--- In nvim the key is passed through; nvim hands back to Rex at its edge.
--- ============================================================
-local ctrl_bytes = { left = "\8", down = "\10", up = "\11", right = "\12" }
-
-local function runs_vim(ctx)
-  local ok, p = pcall(rex.block.call, TERMINAL, "process", {
-    session_id = ctx.session_id,
-    block_id   = ctx.block_id,
-  })
-  if not ok or type(p) ~= "table" or not p.foreground then return false end
-  local name = p.foreground.name or ""
-  return name == "nvim" or name == "vim"
+local function log(...)
+  local f = io.open("/tmp/rex-nav.log", "a")
+  if f then
+    f:write(table.concat({ ... }, " "), "\n"); f:close()
+  end
 end
 
-rex.action {
-  name  = "nav",
-  title = "Navigate Pane (vim-aware)",
-  args  = { direction = "string" },
-  run   = function(ctx, args)
-    if runs_vim(ctx) then
-      rex.block.call(TERMINAL, "write", {
-        session_id = ctx.session_id,
-        block_id   = ctx.block_id,
-        args       = { data = ctrl_bytes[args.direction] }, -- check arg name: rex api describe com.superlogical.terminal.write
-      })
-    else
-      rex.session.focus_direction { block_id = ctx.block_id, direction = args.direction }
-    end
-  end,
-}
+local function runs_vim(ctx)
+  local ok, p = pcall(rex.block.call, TERMINAL, "process", { block_id = ctx.block_id })
+  if not ok then
+    log("process error:", tostring(p)); return false
+  end
+  local fg = type(p) == "table" and p.foreground
+  if not fg then
+    log("no foreground"); return false
+  end
+  local name  = fg.name or ""
+  local argv0 = (fg.argv0 or ""):match("[^/]*$") or ""
+  log("fg name=" .. name, "argv0=" .. argv0)
+  return name:match("^n?vim") ~= nil or argv0:match("^n?vim") ~= nil
+end
 
 for key, dir in pairs { h = "left", j = "down", k = "up", l = "right" } do
-  rex.bind("ctrl+" .. key, "nav", { direction = dir })
+  rex.bind("ctrl+" .. key, function(ctx, ev)
+    if runs_vim(ctx) then
+      log("pass through", key)
+      return false
+    end
+    local ok, err = pcall(rex.session.focus_direction, { direction = dir })
+    log("focus", dir, ok and "ok" or ("error: " .. tostring(err)))
+    return true
+  end)
 end
