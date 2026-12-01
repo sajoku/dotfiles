@@ -10,7 +10,6 @@ require("rex.navigation")
 
 require("config.vim_test")
 
-
 require('mini.pairs').setup()
 
 require('nvim-highlight-colors').setup({})
@@ -47,11 +46,11 @@ require("trouble").setup({})
 -- shows up in the first lines, so partials/includes become plain `html` and get
 -- the wrong parser + LSPs. Force anything under templates/ to htmldjango.
 -- (Drop this if config.filetypes already handles it.)
-vim.filetype.add({
-  pattern = {
-    [".*/templates/.*%.html"] = "htmldjango",
-  },
-})
+--vim.filetype.add({
+--  pattern = {
+--    [".*/templates/.*%.html"] = "htmldjango",
+--  },
+--})
 
 
 -- Treesitter --------------------------------------------------------------
@@ -63,9 +62,6 @@ require('nvim-treesitter').install({
   "markdown", "markdown_inline", "embedded_template", -- embedded_template = eruby
 })
 
--- Start treesitter for ANY filetype that has a parser installed, instead of a
--- hand-maintained list that drifts from the install list (that drift is why
--- tsx/jsx/markdown/eruby buffers ended up with no highlighting).
 vim.api.nvim_create_autocmd('FileType', {
   group = vim.api.nvim_create_augroup('UserTreesitter', { clear = true }),
   callback = function(ev)
@@ -117,24 +113,17 @@ require("treesitter-context").setup({
 -- LSP ---------------------------------------------------------------------
 -- Rule of thumb: configure first, then enable. Each filetype should have ONE
 -- formatter (see `formatter_for` below).
-
--- All servers on one position encoding. Some (ruff) prefer UTF-8, others
--- UTF-16; UTF-16 is the one every server must support. Merges with blink's
--- capabilities rather than replacing them.
 vim.lsp.config("*", {
   capabilities = {
     general = { positionEncodings = { "utf-16" } },
   },
 })
 
--- Biome: JS/CSS/JSON. Not htmldjango (it doesn't understand {% %} / {{ }}),
--- not html (superhtml owns html).
 vim.lsp.config("biome", {
   filetypes = { "javascript", "css", "json", "jsonc" },
 })
 
--- Default list has ~50 entries, many of them VS Code language ids that aren't
--- Neovim filetypes (django-html, erb, postcss...) -> checkhealth warnings.
+
 vim.lsp.config("tailwindcss", {
   filetypes = {
     "html", "htmldjango", "eruby", "markdown",
@@ -143,9 +132,6 @@ vim.lsp.config("tailwindcss", {
   },
   settings = {
     tailwindCSS = {
-      includeLanguages = {
-        htmldjango = "html",
-      },
       classAttributes = {
         "class", "className", "class:list", "classList", "ngClass",
         "extra_class", ".*className", "add_class", "extra_class="
@@ -217,18 +203,18 @@ vim.lsp.config('djls', {
 })
 
 vim.lsp.enable({
-  "biome",
   "tailwindcss",
-  "superhtml",
+  "biome",
+  "djls",
+  "herb_ls",
+  "jsonls",
   "lua_ls",
   "marksman",
-  "ty",
-  "ruff",
-  "tsc",
-  "jsonls",
   "ruby_lsp",
-  "herb_ls",
-  "djls",
+  "ruff",
+  "superhtml",
+  "tsc",
+  "ty",
   -- "taplo", "csskit", "html", "cssls", "pyrefly",
 })
 
@@ -254,7 +240,7 @@ blink.setup({
   signature = { enabled = true },
   fuzzy = { implementation = "prefer_rust_with_warning" },
   sources = {
-    default = { "lsp", "path", "snippets", "buffer", "ripgrep" },
+    default = { "lsp", "path", "snippets", "ripgrep" },
     providers = {
       ripgrep = {
         module = "blink-ripgrep",
@@ -298,7 +284,7 @@ require('hlchunk').setup({
 -- Filetypes not listed use whatever attached server can format.
 local formatter_for = {
   html = "superhtml",
-  htmldjango = false,
+  --htmldjango = false,
   css = "biome",
   javascript = "biome",
   json = "biome",
